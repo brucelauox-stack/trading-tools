@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>仓位计算器</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: #0d0d0d; color: #e8e8e8;
+    min-height: 100vh; display: flex;
+    align-items: flex-start; justify-content: center; padding: 2rem 1rem;
+  }
+  .app { width: 100%; max-width: 440px; }
+  .header { text-align: center; margin-bottom: 1.5rem; }
+  .header h1 { font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 4px; }
+  .header p  { font-size: 13px; color: #555; }
+
+  .dir-toggle, .mode-toggle {
+    display: grid; grid-template-columns: 1fr 1fr;
+    background: #111; border: 1px solid #2a2a2a;
+    border-radius: 12px; padding: 4px; margin-bottom: 1rem; gap: 4px;
+  }
+  .dir-btn {
+    padding: 10px; border: none; border-radius: 8px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+    transition: all .2s; background: transparent; color: #444;
+  }
+  .dir-btn.active-long  { background: #0d2a1a; color: #00c27a; }
+  .dir-btn.active-short { background: #2a0d0d; color: #ff4d4d; }
+  .mode-btn {
+    padding: 8px; border: none; border-radius: 8px;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    transition: all .2s; background: transparent; color: #444;
+  }
+  .mode-btn.active { background: #1e1e1e; color: #ccc; }
+
+  .card {
+    background: #1a1a1a; border: 1px solid #2a2a2a;
+    border-radius: 16px; padding: 1.25rem; margin-bottom: 1rem;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 600; color: #555;
+    text-transform: uppercase; letter-spacing: .08em; margin-bottom: 1rem;
+  }
+  .field { margin-bottom: 10px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label { display: block; font-size: 12px; color: #777; margin-bottom: 5px; }
+  .field input {
+    width: 100%; background: #111; border: 1px solid #2a2a2a;
+    border-radius: 8px; color: #fff; font-size: 20px; font-weight: 500;
+    padding: 11px 14px; outline: none; transition: border-color .2s;
+    -webkit-appearance: none;
+  }
+  .field input:focus { border-color: #444; }
+  .field input::placeholder { color: #2a2a2a; font-size: 16px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  .alert {
+    border-radius: 10px; padding: 10px 14px;
+    font-size: 12.5px; margin-bottom: 1rem;
+    display: none; line-height: 1.7;
+  }
+  .alert.warn { background: #2a1f00; border: 1px solid #4a3500; color: #f0b429; }
+  .alert.ok   { background: #0d2a1a; border: 1px solid #1a4a2e; color: #00c27a; }
+  .alert.info { background: #0d1a2a; border: 1px solid #1a3050; color: #4a9eff; }
+
+  .result-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid #1e1e1e;
+  }
+  .result-row:last-child { border-bottom: none; }
+  .rl { font-size: 13px; color: #666; }
+  .rv { font-size: 16px; font-weight: 600; }
+  .rv.blue  { color: #4a9eff; }
+  .rv.green { color: #00c27a; }
+  .rv.red   { color: #ff4d4d; }
+  .rv.white { color: #e8e8e8; }
+  .rv.gold  { color: #f0b429; }
+  .divider  { border: none; border-top: 1px solid #1e1e1e; margin: 6px 0; }
+
+  .highlight {
+    border-radius: 12px; padding: 14px 16px; margin-top: 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .highlight.long-hl  { background: #0d2a1a; border: 1px solid #1a4a2e; }
+  .highlight.short-hl { background: #2a0d0d; border: 1px solid #4a1a1a; }
+  .hl-label      { font-size: 13px; }
+  .hl-label.long-lbl  { color: #4caf7d; }
+  .hl-label.short-lbl { color: #ff6b6b; }
+  .hl-val        { font-size: 22px; font-weight: 700; }
+  .hl-val.long-val  { color: #00c27a; }
+  .hl-val.short-val { color: #ff4d4d; }
+
+  .margin-suggest {
+    background: #1a1500; border: 1px solid #3a2e00;
+    border-radius: 10px; padding: 12px 14px; margin-top: 10px;
+    font-size: 13px; color: #f0b429; line-height: 1.8; display: none;
+  }
+  .margin-suggest b { color: #ffc94a; }
+
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 600;
+    padding: 2px 7px; border-radius: 5px; margin-left: 6px; vertical-align: middle;
+  }
+  .badge.green { background: #0d2a1a; color: #00c27a; }
+  .badge.red   { background: #2a0d0d; color: #ff4d4d; }
+
+  .formula {
+    background: #111; border: 1px solid #222; border-radius: 12px;
+    padding: 1rem 1.1rem; font-size: 12px; color: #444; line-height: 2;
+  }
+  .formula b { color: #666; font-weight: 600; }
+  .formula span { color: #333; display: block; border-top: 1px solid #1a1a1a; padding-top: 2px; }
+  .clear-btn {
+    width: 100%; background: transparent; border: 1px solid #2a2a2a;
+    border-radius: 10px; color: #444; font-size: 13px; padding: 10px;
+    cursor: pointer; margin-top: 4px; transition: all .2s;
+  }
+  .clear-btn:hover { border-color: #444; color: #888; }
+  .footer { text-align: center; font-size: 11px; color: #2a2a2a; margin-top: 1.5rem; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>仓位计算器</h1>
+    <p>多空双向 · 自动检测止损距离 · 反推保证金</p>
+  </div>
+
+  <div class="dir-toggle">
+    <button class="dir-btn active-long"  id="btn-long"  onclick="setDir('long')">▲ 做多</button>
+    <button class="dir-btn"             id="btn-short" onclick="setDir('short')">▼ 做空</button>
+  </div>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn-mode-normal"  onclick="setMode('normal')">正向（已知止损位）</button>
+    <button class="mode-btn"       id="btn-mode-reverse" onclick="setMode('reverse')">反推（先定盈利目标）</button>
+  </div>
+
+  <!-- Normal inputs -->
+  <div class="card" id="inputs-normal">
+    <div class="card-title">开仓参数</div>
+    <div class="field">
+      <label>开仓价格</label>
+      <input type="number" id="entry" placeholder="例如 451.36" oninput="calc()">
+    </div>
+    <div class="field">
+      <label id="stop-label">止损价格（低于开仓价）</label>
+      <input type="number" id="stop" placeholder="例如 445" oninput="calc()">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>保证金 (USDT)</label>
+        <input type="number" id="margin" value="50" oninput="calc()">
+      </div>
+      <div class="field">
+        <label>杠杆倍数</label>
+        <input type="number" id="lev" value="20" oninput="calc()">
+      </div>
+    </div>
+  </div>
+
+  <!-- Reverse inputs -->
+  <div class="card" id="inputs-reverse" style="display:none">
+    <div class="card-title">反推保证金</div>
+    <div class="field">
+      <label>开仓价格</label>
+      <input type="number" id="r-entry" placeholder="例如 451.36" oninput="calcReverse()">
+    </div>
+    <div class="field">
+      <label id="r-stop-label">止损价格（低于开仓价）</label>
+      <input type="number" id="r-stop" placeholder="例如 445" oninput="calcReverse()">
+    </div>
+    <div class="row2">
+      <div class="field">
+        <label>目标 1R 盈利 ($)</label>
+        <input type="number" id="r-target" value="25" oninput="calcReverse()">
+      </div>
+      <div class="field">
+        <label>杠杆倍数</label>
+        <input type="number" id="r-lev" value="20" oninput="calcReverse()">
+      </div>
+    </div>
+  </div>
+
+  <div class="alert" id="alert-box"></div>
+
+  <!-- Normal results -->
+  <div class="card" id="result-card" style="display:none">
+    <div class="card-title">计算结果</div>
+    <div class="result-row"><span class="rl">持仓名义价值</span><span class="rv blue" id="r-notional">—</span></div>
+    <div class="result-row"><span class="rl">止损距离</span><span class="rv white" id="r-stop-dist">—</span></div>
+    <div class="result-row"><span class="rl">最大亏损（1R）</span><span class="rv red" id="r-loss">—</span></div>
+    <hr class="divider">
+    <div class="result-row"><span class="rl">1R 止盈目标价</span><span class="rv white" id="r-tp1">—</span></div>
+    <div class="result-row"><span class="rl">1R 盈利</span><span class="rv green" id="r-profit1">—</span></div>
+    <hr class="divider">
+    <div class="result-row">
+      <span class="rl">2R 止盈目标价 <span class="badge" id="r-badge">挂单位置</span></span>
+      <span class="rv gold" id="r-tp2">—</span>
+    </div>
+    <div class="result-row"><span class="rl">2R 盈利</span><span class="rv green" id="r-profit2">—</span></div>
+    <div class="result-row"><span class="rl">实际 R:R</span><span class="rv green">1 : 2.0</span></div>
+    <div class="highlight long-hl" id="r-highlight">
+      <span class="hl-label long-lbl" id="hl-label">挂单价格（2R）</span>
+      <span class="hl-val long-val" id="hl-val">—</span>
+    </div>
+    <div class="margin-suggest" id="margin-suggest"></div>
+  </div>
+
+  <!-- Reverse results -->
+  <div class="card" id="rev-result-card" style="display:none">
+    <div class="card-title">反推结果</div>
+    <div class="result-row"><span class="rl">止损距离</span><span class="rv white" id="rr-stop-dist">—</span></div>
+    <div class="result-row"><span class="rl">止损百分比</span><span class="rv white" id="rr-stop-pct">—</span></div>
+    <hr class="divider">
+    <div class="result-row"><span class="rl">所需保证金</span><span class="rv gold" id="rr-margin">—</span></div>
+    <div class="result-row"><span class="rl">持仓名义价值</span><span class="rv blue" id="rr-notional">—</span></div>
+    <div class="result-row"><span class="rl">1R 盈利</span><span class="rv green" id="rr-profit1">—</span></div>
+    <div class="result-row"><span class="rl">2R 盈利</span><span class="rv green" id="rr-profit2">—</span></div>
+    <div class="result-row">
+      <span class="rl">2R 目标价 <span class="badge" id="rr-badge">挂单位置</span></span>
+      <span class="rv gold" id="rr-tp2">—</span>
+    </div>
+    <div class="highlight long-hl" id="rr-highlight">
+      <span class="hl-label long-lbl" id="rr-hl-label">所需保证金</span>
+      <span class="hl-val long-val" id="rr-hl-val">—</span>
+    </div>
+  </div>
+
+  <div class="formula">
+    <b>计算逻辑</b>
+    <span>止损距离 % = |开仓价 − 止损价| ÷ 开仓价</span>
+    <span>亏损金额 = 持仓名义价值 × 止损距离 %</span>
+    <span>2R 目标（多）= 开仓价 + 止损距离 × 2</span>
+    <span>2R 目标（空）= 开仓价 − 止损距离 × 2</span>
+    <span>反推保证金 = 目标1R ÷ 止损距离% ÷ 杠杆</span>
+  </div>
+
+  <button class="clear-btn" onclick="clearAll()">清空重置</button>
+  <div class="footer">离线使用 · 数据不上传</div>
+</div>
+
+<script>
+let direction = 'long';
+let mode = 'normal';
+
+function setDir(d) {
+  direction = d;
+  document.getElementById('btn-long').className  = 'dir-btn' + (d==='long'  ? ' active-long'  : '');
+  document.getElementById('btn-short').className = 'dir-btn' + (d==='short' ? ' active-short' : '');
+  const stopHint = d==='long' ? '低于开仓价' : '高于开仓价';
+  document.getElementById('stop-label').textContent   = '止损价格（' + stopHint + '）';
+  document.getElementById('r-stop-label').textContent = '止损价格（' + stopHint + '）';
+  mode==='normal' ? calc() : calcReverse();
+}
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-mode-normal').className  = 'mode-btn' + (m==='normal'  ? ' active' : '');
+  document.getElementById('btn-mode-reverse').className = 'mode-btn' + (m==='reverse' ? ' active' : '');
+  document.getElementById('inputs-normal').style.display   = m==='normal'  ? '' : 'none';
+  document.getElementById('inputs-reverse').style.display  = m==='reverse' ? '' : 'none';
+  document.getElementById('result-card').style.display     = 'none';
+  document.getElementById('rev-result-card').style.display = 'none';
+  document.getElementById('alert-box').style.display       = 'none';
+}
+
+function validStop(entry, stop) {
+  return direction==='long' ? stop < entry : stop > entry;
+}
+
+function dp(entry) {
+  return entry < 10 ? 4 : entry < 100 ? 3 : entry < 1000 ? 2 : 1;
+}
+
+function applyHighlight(id, labelId, valId, badgeId, isLong, tp2, labelText) {
+  const hl    = document.getElementById(id);
+  const label = document.getElementById(labelId);
+  const val   = document.getElementById(valId);
+  const badge = document.getElementById(badgeId);
+  hl.className    = 'highlight ' + (isLong ? 'long-hl' : 'short-hl');
+  label.className = 'hl-label ' + (isLong ? 'long-lbl' : 'short-lbl');
+  val.className   = 'hl-val '   + (isLong ? 'long-val' : 'short-val');
+  badge.className = 'badge ' + (isLong ? 'green' : 'red');
+  label.textContent = labelText;
+  val.textContent   = tp2;
+}
+
+function showAlert(cls, html) {
+  const el = document.getElementById('alert-box');
+  el.className = 'alert ' + cls;
+  el.style.display = 'block';
+  el.innerHTML = html;
+}
+
+function calc() {
+  const entry  = parseFloat(document.getElementById('entry').value);
+  const stop   = parseFloat(document.getElementById('stop').value);
+  const margin = parseFloat(document.getElementById('margin').value) || 50;
+  const lev    = parseFloat(document.getElementById('lev').value)    || 20;
+
+  if (!entry || !stop || !validStop(entry, stop)) {
+    document.getElementById('result-card').style.display = 'none';
+    document.getElementById('alert-box').style.display   = 'none';
+    return;
+  }
+
+  const isLong   = direction === 'long';
+  const notional = margin * lev;
+  const stopDist = Math.abs(entry - stop);
+  const stopPct  = stopDist / entry;
+  const lossUsd  = notional * stopPct;
+  const tp1      = isLong ? entry + stopDist     : entry - stopDist;
+  const tp2      = isLong ? entry + stopDist * 2 : entry - stopDist * 2;
+  const d        = dp(entry);
+
+  document.getElementById('r-notional').textContent  = '$' + notional.toLocaleString();
+  document.getElementById('r-stop-dist').textContent = stopDist.toFixed(d) + ' 点 (' + (stopPct*100).toFixed(2) + '%)';
+  document.getElementById('r-loss').textContent      = '-$' + lossUsd.toFixed(2);
+  document.getElementById('r-tp1').textContent       = tp1.toFixed(d);
+  document.getElementById('r-profit1').textContent   = '+$' + lossUsd.toFixed(2);
+  document.getElementById('r-tp2').textContent       = tp2.toFixed(d);
+  document.getElementById('r-profit2').textContent   = '+$' + (lossUsd*2).toFixed(2);
+  document.getElementById('hl-val').textContent      = tp2.toFixed(d);
+  applyHighlight('r-highlight','hl-label','hl-val','r-badge', isLong, tp2.toFixed(d), isLong ? '挂单价格（2R 止盈）' : '挂单价格（2R 止盈）');
+
+  const suggestBox = document.getElementById('margin-suggest');
+  if (stopPct < 0.025) {
+    const needed = Math.ceil(25 / stopPct / lev);
+    showAlert('warn', '⚠️ 止损距离只有 ' + (stopPct*100).toFixed(2) + '%，低于 2.5% 基准。<br>当前 $' + margin + ' 保证金，2R 只赚 <strong>$' + (lossUsd*2).toFixed(2) + '</strong>，不满足计划目标。');
+    suggestBox.style.display = 'block';
+    suggestBox.innerHTML = '💡 <b>建议保证金：$' + needed + '</b><br>止损位不变，保证金调至 $' + needed + '，2R 盈利 = <b>$' + (needed * lev * stopPct * 2).toFixed(2) + '</b>';
+  } else if (stopPct <= 0.06) {
+    showAlert('ok', '✓ 止损距离 ' + (stopPct*100).toFixed(2) + '% 符合标准，$' + margin + ' 保证金完全匹配计划。');
+    suggestBox.style.display = 'none';
+  } else {
+    showAlert('info', 'ℹ️ 止损距离 ' + (stopPct*100).toFixed(2) + '% 偏大，可以适当减小保证金或寻找更精准的入场点。');
+    suggestBox.style.display = 'none';
+  }
+
+  document.getElementById('result-card').style.display = '';
+}
+
+function calcReverse() {
+  const entry   = parseFloat(document.getElementById('r-entry').value);
+  const stop    = parseFloat(document.getElementById('r-stop').value);
+  const target  = parseFloat(document.getElementById('r-target').value) || 25;
+  const lev     = parseFloat(document.getElementById('r-lev').value)    || 20;
+
+  if (!entry || !stop || !validStop(entry, stop)) {
+    document.getElementById('rev-result-card').style.display = 'none';
+    document.getElementById('alert-box').style.display       = 'none';
+    return;
+  }
+
+  const isLong    = direction === 'long';
+  const stopDist  = Math.abs(entry - stop);
+  const stopPct   = stopDist / entry;
+  const needed    = target / stopPct / lev;
+  const notional  = needed * lev;
+  const tp2       = isLong ? entry + stopDist * 2 : entry - stopDist * 2;
+  const d         = dp(entry);
+
+  document.getElementById('rr-stop-dist').textContent = stopDist.toFixed(d) + ' 点';
+  document.getElementById('rr-stop-pct').textContent  = (stopPct*100).toFixed(2) + '%';
+  document.getElementById('rr-margin').textContent    = '$' + needed.toFixed(2);
+  document.getElementById('rr-notional').textContent  = '$' + notional.toFixed(2);
+  document.getElementById('rr-profit1').textContent   = '+$' + target.toFixed(2);
+  document.getElementById('rr-profit2').textContent   = '+$' + (target*2).toFixed(2);
+  document.getElementById('rr-tp2').textContent       = tp2.toFixed(d);
+  document.getElementById('rr-hl-val').textContent    = '$' + needed.toFixed(2);
+  applyHighlight('rr-highlight','rr-hl-label','rr-hl-val','rr-badge', isLong, '$' + needed.toFixed(2), '所需保证金');
+
+  if (stopPct < 0.025) {
+    showAlert('warn', '⚠️ 止损距离只有 ' + (stopPct*100).toFixed(2) + '%，偏紧。需要保证金 <strong>$' + needed.toFixed(2) + '</strong> 才能达到 1R=$' + target + '。建议等更好的入场机会。');
+  } else {
+    showAlert('ok', '✓ 止损距离合理，用 <strong>$' + needed.toFixed(2) + '</strong> 保证金即可达到 1R = $' + target + '，2R = $' + (target*2).toFixed(2) + '。');
+  }
+
+  document.getElementById('rev-result-card').style.display = '';
+}
+
+function clearAll() {
+  document.getElementById('entry').value    = '';
+  document.getElementById('stop').value     = '';
+  document.getElementById('margin').value   = '50';
+  document.getElementById('lev').value      = '20';
+  document.getElementById('r-entry').value  = '';
+  document.getElementById('r-stop').value   = '';
+  document.getElementById('r-target').value = '25';
+  document.getElementById('r-lev').value    = '20';
+  document.getElementById('result-card').style.display     = 'none';
+  document.getElementById('rev-result-card').style.display = 'none';
+  document.getElementById('alert-box').style.display       = 'none';
+  document.getElementById('margin-suggest').style.display  = 'none';
+}
+</script>
+</body>
+</html>
